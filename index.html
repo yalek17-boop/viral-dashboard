@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>바이럴 상품 키워드 대시보드</title>
+<style>
+:root {
+  --bg: #0f1117;
+  --card: #1a1d28;
+  --card-hover: #22263a;
+  --border: #2a2e3d;
+  --text: #e4e6ed;
+  --text-dim: #8b8fa3;
+  --accent: #6c5ce7;
+  --accent2: #00cec9;
+  --hot: #ff6b6b;
+  --fashion: #fd79a8;
+  --beauty: #a29bfe;
+  --it: #74b9ff;
+  --food: #55efc4;
+  --living: #ffeaa7;
+  --radius: 12px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--text); font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Segoe UI','Malgun Gothic',sans-serif; line-height:1.6; }
+
+.topbar {
+  background: linear-gradient(135deg, #1a1d28 0%, #16192a 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 32px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 100;
+}
+.topbar h1 { font-size:20px; font-weight:800; }
+.topbar h1 span { color:var(--accent2); }
+.topbar .meta { font-size:12px; color:var(--text-dim); }
+
+.container { max-width:1200px; margin:0 auto; padding:24px; }
+
+.summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; margin-bottom:24px; }
+.summary-card { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:18px; text-align:center; }
+.summary-card .num { font-size:28px; font-weight:800; color:var(--accent2); }
+.summary-card .label { font-size:12px; color:var(--text-dim); margin-top:4px; }
+
+.date-nav { display:flex; gap:8px; overflow-x:auto; padding-bottom:8px; margin-bottom:20px; }
+.date-btn { padding:8px 18px; border-radius:20px; border:1px solid var(--border); background:var(--card); color:var(--text-dim); font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; transition:all .2s; }
+.date-btn.active,.date-btn:hover { background:var(--accent); color:#fff; border-color:var(--accent); }
+
+.controls { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:24px; align-items:center; }
+.controls label { font-size:13px; color:var(--text-dim); margin-right:4px; }
+.controls select,.controls input { background:var(--card); border:1px solid var(--border); color:var(--text); padding:8px 14px; border-radius:8px; font-size:13px; outline:none; }
+.controls input[type="text"] { width:200px; }
+
+.chip-row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
+.chip { padding:6px 16px; border-radius:20px; font-size:13px; font-weight:600; cursor:pointer; border:2px solid transparent; transition:all .2s; user-select:none; }
+.chip.active { transform:scale(1.05); box-shadow:0 2px 12px rgba(0,0,0,0.3); }
+.chip-all { background:#2a2e3d; color:var(--text); }
+.chip-all.active { border-color:var(--accent2); background:#1a3a3a; }
+.chip-hot { background:rgba(255,107,107,0.15); color:var(--hot); }
+.chip-hot.active { border-color:var(--hot); }
+.chip-fashion { background:rgba(253,121,168,0.15); color:var(--fashion); }
+.chip-fashion.active { border-color:var(--fashion); }
+.chip-beauty { background:rgba(162,155,254,0.15); color:var(--beauty); }
+.chip-beauty.active { border-color:var(--beauty); }
+.chip-it { background:rgba(116,185,255,0.15); color:var(--it); }
+.chip-it.active { border-color:var(--it); }
+.chip-food { background:rgba(85,239,196,0.15); color:var(--food); }
+.chip-food.active { border-color:var(--food); }
+.chip-living { background:rgba(255,234,167,0.15); color:var(--living); }
+.chip-living.active { border-color:var(--living); }
+
+/* Chart - Pure CSS */
+.chart-section { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:24px; margin-bottom:24px; }
+.chart-section h2 { font-size:16px; margin-bottom:16px; color:var(--text-dim); }
+.bar-chart { display:flex; align-items:flex-end; gap:12px; height:200px; padding:0 10px; }
+.bar-group { flex:1; display:flex; flex-direction:column; align-items:center; gap:6px; }
+.bar-wrap { width:100%; display:flex; align-items:flex-end; justify-content:center; height:160px; }
+.bar { width:60%; min-width:30px; max-width:60px; border-radius:8px 8px 0 0; transition:height .5s ease; position:relative; }
+.bar:hover { opacity:0.85; }
+.bar .bar-val { position:absolute; top:-22px; left:50%; transform:translateX(-50%); font-size:12px; font-weight:700; white-space:nowrap; }
+.bar-label { font-size:11px; color:var(--text-dim); text-align:center; word-break:keep-all; }
+
+/* Trend lines - pure CSS dots */
+.trend-grid { display:grid; gap:8px; margin-top:16px; }
+.trend-row { display:flex; align-items:center; gap:10px; padding:8px 12px; background:rgba(255,255,255,0.02); border-radius:8px; }
+.trend-kw { width:200px; font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.trend-dots { display:flex; gap:4px; flex:1; align-items:center; }
+.trend-dot { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; }
+.trend-dot.active { color:#fff; }
+.trend-dot.inactive { background:var(--border); color:var(--text-dim); font-size:9px; }
+.trend-date-labels { display:flex; gap:4px; padding-left:210px; margin-bottom:4px; }
+.trend-date-label { width:28px; text-align:center; font-size:9px; color:var(--text-dim); }
+.trend-streak { font-size:12px; color:var(--hot); font-weight:700; width:50px; text-align:right; }
+
+/* Table */
+.keyword-table-wrap { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-bottom:24px; }
+.keyword-table-wrap h2 { padding:18px 24px 0; font-size:16px; color:var(--text-dim); }
+table { width:100%; border-collapse:collapse; }
+thead th { background:#12141d; padding:12px 16px; font-size:12px; font-weight:600; color:var(--text-dim); text-align:left; text-transform:uppercase; letter-spacing:.5px; border-bottom:1px solid var(--border); }
+tbody tr { border-bottom:1px solid var(--border); transition:background .15s; }
+tbody tr:hover { background:var(--card-hover); }
+tbody td { padding:14px 16px; font-size:14px; }
+.rank-badge { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:8px; font-weight:800; font-size:13px; }
+.rank-1 { background:linear-gradient(135deg,#ff6b6b,#ee5a24); color:#fff; }
+.rank-2 { background:linear-gradient(135deg,#ffa502,#f7931e); color:#fff; }
+.rank-3 { background:linear-gradient(135deg,#ffeaa7,#fdcb6e); color:#333; }
+.rank-other { background:#2a2e3d; color:var(--text-dim); }
+.cat-badge { display:inline-block; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:600; }
+.cat-hot-badge { background:rgba(255,107,107,.15); color:var(--hot); }
+.cat-fashion-badge { background:rgba(253,121,168,.15); color:var(--fashion); }
+.cat-beauty-badge { background:rgba(162,155,254,.15); color:var(--beauty); }
+.cat-it-badge { background:rgba(116,185,255,.15); color:var(--it); }
+.cat-food-badge { background:rgba(85,239,196,.15); color:var(--food); }
+.cat-living-badge { background:rgba(255,234,167,.15); color:var(--living); }
+.source-tag { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; background:#2a2e3d; color:var(--text-dim); margin-right:3px; margin-bottom:2px; }
+.sourcing-hint { font-size:12px; color:var(--accent2); background:rgba(0,206,201,0.08); padding:3px 10px; border-radius:6px; display:inline-block; }
+
+.action-section { background:linear-gradient(135deg,#1a1d28,#0f3460); border:1px solid var(--border); border-radius:var(--radius); padding:28px; margin-bottom:24px; }
+.action-section h2 { font-size:18px; margin-bottom:16px; color:#ffeaa7; }
+.action-card { background:rgba(255,255,255,0.05); border-radius:10px; padding:16px; margin-bottom:10px; }
+.action-card:last-child { margin-bottom:0; }
+.action-card strong { color:#ffeaa7; }
+.action-card .hint { color:var(--accent2); font-size:13px; }
+
+.footer { text-align:center; padding:24px; font-size:12px; color:#555; border-top:1px solid var(--border); margin-top:20px; }
+.empty-state { text-align:center; padding:60px 20px; color:var(--text-dim); }
+.empty-state .icon { font-size:48px; margin-bottom:12px; }
+
+@media (max-width:768px) {
+  .container { padding:12px; }
+  .topbar { padding:12px 16px; flex-direction:column; gap:4px; }
+  .controls { flex-direction:column; }
+  .summary-row { grid-template-columns:repeat(2,1fr); }
+  .trend-kw { width:120px; font-size:11px; }
+  .trend-date-labels { padding-left:130px; }
+  table { font-size:12px; }
+  thead th, tbody td { padding:8px 10px; }
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>🛒 <span>바이럴</span> 상품 키워드 대시보드</h1>
+  <div class="meta">이커머스 소싱 & 입점 영업 데이터 허브</div>
+</div>
+
+<div class="container">
+  <div class="summary-row" id="summaryRow"></div>
+  <div class="date-nav" id="dateNav"></div>
+  <div class="controls">
+    <div>
+      <label>🔍 키워드 검색</label>
+      <input type="text" id="searchInput" placeholder="키워드 검색..." oninput="renderAll()">
+    </div>
+    <div>
+      <label>📊 정렬</label>
+      <select id="sortSelect" onchange="renderAll()">
+        <option value="rank">순위순</option>
+        <option value="name">이름순</option>
+        <option value="category">카테고리순</option>
+      </select>
+    </div>
+  </div>
+  <div class="chip-row" id="chipRow">
+    <div class="chip chip-all active" data-cat="all" onclick="toggleChip(this)">전체</div>
+    <div class="chip chip-hot" data-cat="hot" onclick="toggleChip(this)">🔥 종합 핫</div>
+    <div class="chip chip-fashion" data-cat="fashion" onclick="toggleChip(this)">👗 패션/잡화</div>
+    <div class="chip chip-beauty" data-cat="beauty" onclick="toggleChip(this)">💄 뷰티</div>
+    <div class="chip chip-it" data-cat="it" onclick="toggleChip(this)">📱 IT/가전</div>
+    <div class="chip chip-food" data-cat="food" onclick="toggleChip(this)">🍽️ 식품/건강</div>
+    <div class="chip chip-living" data-cat="living" onclick="toggleChip(this)">🏠 리빙/생활</div>
+  </div>
+  <div class="chart-section" id="chartSection"></div>
+  <div class="keyword-table-wrap">
+    <h2 id="tableTitle">📋 상품 키워드 리스트</h2>
+    <div style="overflow-x:auto;max-height:700px;overflow-y:auto;">
+      <table>
+        <thead><tr>
+          <th style="width:50px">#</th>
+          <th>상품 키워드</th>
+          <th>카테고리</th>
+          <th>바이럴 이유</th>
+          <th>소싱 힌트</th>
+          <th>출처</th>
+          <th style="width:70px">연속일</th>
+        </tr></thead>
+        <tbody id="keywordBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="action-section" id="actionSection"></div>
+  <div class="footer">
+    데이터 출처: YouTube Trending, Google Trends, Instagram, 네이버쇼핑, 쿠팡, 올리브영<br>
+    ⚠️ AI 기반 자동 수집·분석 결과이며, 실제 소싱 시 추가 검증 필요
+  </div>
+</div>
+
+<!-- DATA_INSERT_MARKER -->
+<script>
+var VIRAL_DATA = {
+
+"2026-03-25": {
+  items: [
+    {rank:1,keyword:"붉은사막 게이밍 주변기기",category:"hot",reason:"펄어비스 '붉은사막' 출시 첫날 200만장 판매, 동접 25만명 돌파 → 고사양 게이밍 주변기기 수요 급증",sourcing:"게이밍 마우스/키보드 OEM, 중국 직소싱 유리",source:["YouTube","Google Trends"]},
+    {rank:2,keyword:"PDRN 앰플",category:"hot",reason:"올리브영 PDRN 검색량 695% 급증, 메디큐브 PDRN 핑크앰플 베스트셀러 — 피부과 시술 성분의 홈케어 전환",sourcing:"국내 OEM/ODM 화장품 제조사 협업, 자체 브랜드 가능",source:["Instagram","네이버쇼핑"]},
+    {rank:3,keyword:"오버사이즈 트렌치코트",category:"hot",reason:"2026 S/S 패션위크 핵심 아이템, 보그·엘른 동시 선정 — 봄 시즌 아우터 수요 폭발",sourcing:"동대문/중국 의류 OEM, 프리미엄 라인 국내 브랜드 입점 제안",source:["Instagram","패션미디어"]},
+    {rank:4,keyword:"혈당 관리 건강식품",category:"hot",reason:"2030세대 중심 '혈당 관리' 트렌드 급부상, 건기식 시장 5.8조 돌파",sourcing:"국내 건기식 ODM 업체 위탁생산, GMP 인증 제조사",source:["네이버쇼핑","Google Trends"]},
+    {rank:5,keyword:"프리미엄 실리콘 주방용품 세트",category:"hot",reason:"실리프랑 브랜드파워대상 3년 연속 수상 + 봄맞이 주방용품 교체 수요",sourcing:"중국 실리콘 제품 직소싱, 자체 브랜딩 후 입점",source:["네이버쇼핑","쿠팡"]},
+    {rank:1,keyword:"벌룣 팬츠",category:"fashion",reason:"2026 S/S 런웨이 핵심, 풍선 실루엣이 올봄 대표 트렌드",sourcing:"동대문 봉제공장, 중국 의류 OEM 대량 생산 유리",source:["Instagram","패션미디어"]},
+    {rank:2,keyword:"오버사이즈 트렌치코트",category:"fashion",reason:"보그코리아 '2026 봄 핵시 트렌드 12' 선정, 세련된 소재·오버핏 키워드",sourcing:"중급 가격대 SPA 스타일 동대문/광저우 소싱",source:["Instagram","패션미디어"]},
+    {rank:3,keyword:"배럴핏 청바지",category:"fashion",reason:"Shopify 2026 글로벌 트렌드 제품 선정, SNS 바이럴 확산 중",sourcing:"중국 데님 전문 OEM, 동대문 청바지 전문 도매",source:["Instagram","YouTube"]},
+    {rank:4,keyword:"슬립 드레스 (새틴 원피스)",category:"fashion",reason:"침실→스트리트 패션 전환, 크롭트 통과 레이어링 스타일 인기",sourcing:"새틴/실크 원단 중국 직소싱, 소량 다품종 생산",source:["Instagram","패션미디어"]},
+    {rank:5,keyword:"포엣코어 체크 재킷",category:"fashion",reason:"'포엣코어룩' 트렌드 부상 — 체크 재킷+셔츠+머플러 조합 인기",sourcing:"체크 패턴 자켗 동대문 도매, 세트 구성 판매 전략",source:["Google Trends","패션미디어"]},
+    {rank:1,keyword:"PDRN 앰플 / PDRN 세럼",category:"beauty",reason:"올리브영 PDRN 검색량 695% 폭증, 연어 유래 피부재생 성분 홈케어 확대",sourcing:"국내 화장품 ODM(코스맥스, 콜마 등) 위탁 제조",source:["Instagram","네이버쇼핑"]},
+    {rank:2,keyword:"엑소좀 시카 진정 패드",category:"beauty",reason:"엑소좀+시카(병풀) 조합 패드, 메디큐브 제품 올리브영 상위 랭킹",sourcing:"패드형 스킨케어 OEM, 국내 제조 후 자체 브랜드 론칭",source:["Instagram","올리브영"]},
+    {rank:3,keyword:"세럼 파운데이션",category:"beauty",reason:"스킨케어+메이크업 하이브리드, '고기능 미니멀리즘' 핵심",sourcing:"K-뷰티 ODM 업체, 해외 수출도 유망",source:["Instagram","뷰티미디어"]},
+    {rank:4,keyword:"탤로우 크림 (소지방 보습크림)",category:"beauty",reason:"Shopify 2026 글로벌 트렌드 제품, 천연 유래 보습 크림 SNS 바이럴",sourcing:"해외 원료 수입 후 국내 OEM, 또는 해외 직수입",source:["Instagram","YouTube"]},
+    {rank:5,keyword:"워터 글로우 블럟셔",category:"beauty",reason:"2026 봄 메이크업 핵심 — 벨벳 립+워터 글로우 블러셔 조합 트렌드",sourcing:"국내 색조 화장품 ODM, 소형 브랜드 진입 용이",source:["Instagram","뷰티미디어"]},
+    {rank:1,keyword:"게이밍 마우스/키보드",category:"it",reason:"붉은사막 출시 폭발적 흥행 → PC 게이밍 주변기기 수요 동반 급증",sourcing:"중국 선전 게이밍 기기 OEM, 자체 브랜딩 후 G마켓/쿠팡 입점",source:["YouTube","Google Trends"]},
+    {rank:2,keyword:"AI 에이전트 서비스 / AI 구독 툴",category:"it",reason:"2026 IT 핵심 키워드 '에이전트 AI' — 자율 행동 AI 시대 개막",sourcing:"AI SaaS 제휴/리셀러, AI 활용 물리 디바이스 수입",source:["Google Trends","IT미디어"]},
+    {rank:3,keyword:"미니 빔프로젝터",category:"it",reason:"1인 가구 증가+홈시어터 수요, 모아나 등 대형 콘텐츠 출시와 맞물림",sourcing:"중국 직소싱(선전), 가성비 모델 자체 브랜딩",source:["YouTube","쿠팡"]},
+    {rank:4,keyword:"무선 이어폰 (노이즈캔슬링 TWS)",category:"it",reason:"전문가 선정 2026 이어폰 TOP10, 통근/운동용 TWS 지속 수요",sourcing:"중국 TWS OEM, ANC 탑재 모델 자체 브랜딩",source:["쿠팡","IT미디어"]},
+    {rank:5,keyword:"스마트 체중계 / 체성분 분석기",category:"it",reason:"건강관리 '자기 측정' 트렌드+혈당·체성분 관리 관심 증가",sourcing:"중국 스마트 가전 OEM, 앱 한국어 커스텀 후 판매",source:["네이버쇼핑","쿠팡"]},
+    {rank:1,keyword:"혈당 관리 보조식품",category:"food",reason:"2030세대 중심 혈당 관리 대중화, 건기식 시장 5.8조 돌파",sourcing:"GMP 인증 국내 건기식 ODM 위탁생산",source:["Google Trends","네이버쇼핑"]},
+    {rank:2,keyword:"맞춤형 영양제 구독 서비스",category:"food",reason:"'초개인화'+'디지털 융합' — 유전자 검사 기반 맞춤 영양제 구독 주류화",sourcing:"국내 건기식 제조사 제휴, 구독 플랫폼 구축",source:["네이버쇼핑","건강미디어"]},
+    {rank:3,keyword:"두뇌 건강 보충제",category:"food",reason:"건기식 트렌드 '근육→회복·두뇌·피부' 전환, 인지 기능 보충제 급부상",sourcing:"오메가3+포스파티딜세린 조합 ODM, 해외 원료 수입",source:["Google Trends","건강미디어"]},
+    {rank:4,keyword:"고단백 식사대용 쉐이크",category:"food",reason:"체중관리 시장이 '식사 대용품'으로 확대, 고단백·저당 매출 급증",sourcing:"국내 식품 OEM, 파우치형·보틀형 다양한 포맷",source:["네이버쇼핑","쿠팡"]},
+    {rank:5,keyword:"프리미엄 수제 디저트 선물세트",category:"food",reason:"3월 시즌 디저트 선물 수요 급증, 프리미엄 수제 디저트 세트 인기",sourcing:"국내 디저트 공방 위탁샽산, 패키징 고급화로 마진 확보",source:["네이버쇼핑","Instagram"]},
+    {rank:1,keyword:"프리미엄 실리콘 주방용품 세트",category:"living",reason:"실리프랑 3년 연속 브랜드파워 대상 수상 → 실리콘 주방도구 카테고리 성장",sourcing:"중국 실리콘 제품 직소싱, 자체 브랜드 패키징 후 입점",source:["네이버쇼핑","쿠팡"]},
+    {rank:2,keyword:"봄 시즌 패브릭 (커튼/러그/쿠션)",category:"living",reason:"봄맞이 집 단장 시즌 — 카펫·러그·커튼 판매 급증, 서울리빙디자인페어 이슈",sourcing:"중국 텍스타일 직소싱, 시즌 컬러(파스텔톤) 기획",source:["네이버쇼핑","리빙미디어"]},
+    {rank:3,keyword:"아동·주니어 책상/의자 세트",category:"living",reason:"3월 신학기 이사철 → 아동·주니어 가구 판매 급증, 성장형 책상 인기",sourcing:"국내 가구 OEM 또는 중국 가구 수입, 조립식 배송",source:["쿠팡","네이버쇼핑"]},
+    {rank:4,keyword:"반려동물 자동급식기",category:"living",reason:"1인가구 반려동물 인구 증가 → 스마트 펫 가전 지속 성장",sourcing:"중국 펫 가전 OEM(선전), 앱 연동 모델 자체 브랜딩",source:["쿠팡","네이버쇼핑"]},
+    {rank:5,keyword:"종량제봉투 도매",category:"living",reason:"전국 종량제봉투 재고 이슈 → 사재기 수요 발생",sourcing:"국내 종량제봉투 공급처 확보, 도매 대량 구매 후 번들 판매",source:["Google Trends","네이버쇼핑"]}
+  ],
+  actions: [
+    {title:"PDRN 앰플/세럼",desc:"올리브영 검색량 695% 급등, 자체 브랜드 진입 적기. 국내 ODM(코스맥스/콜마)에 PDRN 앰플 소량 MOQ 문의 권장."},
+    {title:"게이밍 주변기기 (마우스/키보드/패드)",desc:"붉은사막 200만장 판매 여파로 PC 게이밍 수요 폭발. 선전 게이밍 기기 OEM 자체 브랜딩 후 빠른 입점."},
+    {title:"혈당 관리 보조식품",desc:"건기식 시장 5.8조, 2030세대 핵심 키워드 '혈당'. 여주/바나바잎/크롬 성분 조합 건기식 ODM 제조 후 네이버+G마켓 동시 입점."}
+  ],
+  brands: ["메디큐브 — PDRN/엑소좀 라인 G마켓 입점 제안","실리프랑 — 주방 리빙 브랜드 채널 다각화 입점 협의","펄어비스 — 붉은사막 IP 공식 굿즈/주변기기 유통 제안"]
+}
+
+};
+</script>
+
+<script>
+(function(){
+  var currentDate = null;
+  var currentCategory = 'all';
+
+  var CAT_NAMES = {hot:'🔥 종합 핫',fashion:'👗 패션/잡화',beauty:'💄 뷰티',it:'📱 IT/가전',food:'🍽️ 식품/건강',living:'🏠 리빙/생활'};
+  var CAT_COLORS = {hot:'#ff6b6b',fashion:'#fd79a8',beauty:'#a29bfe',it:'#74b9ff',food:'#55efc4',living:'#ffeaa7'};
+  var CAT_ORDER = ['hot','fashion','beauty','it','food','living'];
+
+  function getDates(){ return Object.keys(VIRAL_DATA).sort().reverse(); }
+
+  function init(){
+    var dates = getDates();
+    if(!dates.length) return;
+    currentDate = dates[0];
+    renderDateNav();
+    renderAll();
+  }
+
+  function renderDateNav(){
+    var dates = getDates();
+    var nav = document.getElementById('dateNav');
+    var dayNames = ['일','월','화','수','목','금','토'];
+    var html = '';
+    for(var i=0;i<dates.length;i++){
+      var d = dates[i];
+      var parts = d.split('-');
+      var dt = new Date(parseInt(parts[0]),parseInt(parts[1])-1,parseInt(parts[2]));
+      var label = parseInt(parts[1])+'/'+parseInt(parts[2])+' ('+dayNames[dt.getDay()]+')';
+      html += '<div class="date-btn '+(d===currentDate?'active':'')+'" onclick="window._selectDate(\''+d+'\')">'+label+'</div>';
+    }
+    nav.innerHTML = html;
+  }
+
+  window._selectDate = function(d){
+    currentDate = d;
+    renderDateNav();
+    renderAll();
+  };
+
+  window.toggleChip = function(el){
+    var cat = el.getAttribute('data-cat');
+    var chips = document.querySelectorAll('.chip');
+    for(var i=0;i<chips.length;i++) chips[i].classList.remove('active');
+    el.classList.add('active');
+    currentCategory = cat;
+    renderAll();
+  };
+
+  function getFilteredItems(){
+    var data = VIRAL_DATA[currentDate];
+    if(!data) return [];
+    var items = data.items.slice();
+    var search = document.getElementById('searchInput').value.trim().toLowerCase();
+    if(search){
+      items = items.filter(function(i){ return i.keyword.toLowerCase().indexOf(search)!==-1 || i.reason.toLowerCase().indexOf(search)!==-1; });
+    }
+    if(currentCategory !== 'all'){
+      items = items.filter(function(i){ return i.category === currentCategory; });
+    }
+    var sort = document.getElementById('sortSelect').value;
+    if(sort==='name') items.sort(function(a,b){ return a.keyword.localeCompare(b.keyword,'ko'); });
+    else if(sort==='category') items.sort(function(a,b){ return CAT_ORDER.indexOf(a.category)-CAT_ORDER.indexOf(b.category)||a.rank-b.rank; });
+    else items.sort(function(a,b){ return CAT_ORDER.indexOf(a.category)-CAT_ORDER.indexOf(b.category)||a.rank-b.rank; });
+    return items;
+  }
+
+  function getStreak(keyword){
+    var dates = getDates();
+    var idx = dates.indexOf(currentDate);
+    if(idx<0) return 1;
+    var streak = 0;
+    for(var i=idx;i<dates.length;i++){
+      var dayItems = VIRAL_DATA[dates[i]].items;
+      var found = false;
+      for(var j=0;j<dayItems.length;j++){ if(dayItems[j].keyword===keyword){found=true;break;} }
+      if(found) streak++; else break;
+    }
+    return streak || 1;
+  }
+
+  function renderSummary(){
+    var data = VIRAL_DATA[currentDate];
+    if(!data) return;
+    var items = data.items;
+    var cats = {};
+    var srcs = {};
+    for(var i=0;i<items.length;i++){
+      cats[items[i].category]=1;
+      for(var j=0;j<items[i].source.length;j++) srcs[items[i].source[j]]=1;
+    }
+    document.getElementById('summaryRow').innerHTML =
+      '<div class="summary-card"><div class="num">'+getDates().length+'</div><div class="label">수집 일가</div></div>'+
+      '<div class="summary-card"><div class="num">'+items.length+'</div><div class="label">오늘 키워드</div></div>'+
+      '<div class="summary-card"><div class="num">'+Object.keys(cats).length+'</div><div class="label">카테고리</div></div>'+
+      '<div class="summary-card"><div class="num">'+Object.keys(srcs).length+'</div><div class="label">데이터 소스</div></div>'+
+      '<div class="summary-card"><div class="num">'+data.actions.length+'</div><div class="label">액션 포인트</div></div>';
+  }
+
+  function renderChart(){
+    var sec = document.getElementById('chartSection');
+    var dates = getDates().slice().reverse();
+
+    if(dates.length >= 2){
+      // Multi-day: show keyword trend tracker
+      var kwCount = {};
+      for(var d=0;d<dates.length;d++){
+        var seen = {};
+        var items = VIRAL_DATA[dates[d]].items;
+        for(var i=0;i<items.length;i++){
+          if(!seen[items[i].keyword]){
+            kwCount[items[i].keyword] = (kwCount[items[i].keyword]||0)+1;
+            seen[items[i].keyword]=1;
+          }
+        }
+      }
+      var entries = [];
+      for(var k in kwCount) entries.push({kw:k,count:kwCount[k]});
+      entries.sort(function(a,b){return b.count-a.count;});
+      var topKw = entries.slice(0,8);
+      var colors = ['#ff6b6b','#ffa502','#a29bfe','#55efc4','#74b9ff','#fd79a8','#ffeaa7','#dfe6e9'];
+
+      var html = '<h2>📈 키워드 등장 트렌드 (TOP 8 키워드 × 일별 순위)</h2>';
+      html += '<div class="trend-date-labels">';
+      for(var d=0;d<dates.length;d++){
+        var p = dates[d].split('-');
+        html += '<div class="trend-date-label">'+parseInt(p[1])+'/'+parseInt(p[2])+'</div>';
+      }
+      html += '</div><div class="trend-grid">';
+
+      for(var t=0;t<topKw.length;t++){
+        var kw = topKw[t].kw;
+        html += '<div class="trend-row"><div class="trend-kw" style="color:'+colors[t]+'">'+kw+'</div><div class="trend-dots">';
+        var streak = 0;
+        for(var d=0;d<dates.length;d++){
+          var items = VIRAL_DATA[dates[d]].items;
+          var found = null;
+          for(var i=0;i<items.length;i++){ if(items[i].keyword===kw){found=items[i];break;} }
+          if(found){
+            streak++;
+            html += '<div class="trend-dot active" style="background:'+colors[t]+'">'+found.rank+'</div>';
+          } else {
+            streak = 0;
+            html += '<div class="trend-dot inactive">-</div>';
+          }
+        }
+        html += '</div><div class="trend-streak">'+(topKw[t].count>1?'🔥'+topKw[t].count+'일':'1일')+'</div></div>';
+      }
+      html += '</div>';
+      sec.innerHTML = html;
+
+    } else {
+      // Single day: bar chart of category distribution
+      var data = VIRAL_DATA[currentDate];
+      if(!data) return;
+      var catCounts = {};
+      for(var i=0;i<data.items.length;i++){
+        catCounts[data.items[i].category] = (catCounts[data.items[i].category]||0)+1;
+      }
+      var maxVal = 0;
+      for(var c=0;c<CAT_ORDER.length;c++){
+        var v = catCounts[CAT_ORDER[c]]||0;
+        if(v>maxVal) maxVal=v;
+      }
+
+      var html = '<h2>📊 카테고리별 키워드 분포 <span style="font-size:12px;color:var(--text-dim)">(데이터 2일 이상 축적 시 트렌드 추적 차트로 전환)</span></h2>';
+      html += '<div class="bar-chart">';
+      for(var c=0;c<CAT_ORDER.length;c++){
+        var cat = CAT_ORDER[c];
+        var val = catCounts[cat]||0;
+        var h = maxVal>0 ? Math.round((val/maxVal)*140) : 0;
+        html += '<div class="bar-group">';
+        html += '<div class="bar-wrap"><div class="bar" style="height:'+h+'px;background:'+CAT_COLORS[cat]+'"><div class="bar-val" style="color:'+CAT_COLORS[cat]+'">'+val+'개</div></div></div>';
+        html += '<div class="bar-label">'+CAT_NAMES[cat]+'</div>';
+        html += '</div>';
+      }
+      html += '</div>';
+      sec.innerHTML = html;
+    }
+  }
+
+  function renderTable(){
+    var items = getFilteredItems();
+    var tbody = document.getElementById('keywordBody');
+    if(!items.length){
+      tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><div class="icon">🔍</div>검색 결과가 없습니다</div></td></tr>';
+      return;
+    }
+    var html = '';
+    for(var i=0;i<items.length;i++){
+      var item = items[i];
+      var rc = item.rank<=3?'rank-'+item.rank:'rank-other';
+      var streak = getStreak(item.keyword);
+      var srcHtml = '';
+      for(var s=0;s<item.source.length;s++) srcHtml += '<span class="source-tag">'+item.source[s]+'</span>';
+      html += '<tr>'+
+        '<td><span class="rank-badge '+rc+'">'+item.rank+'</span></td>'+
+        '<td><strong>'+item.keyword+'</strong></td>'+
+        '<td><span class="cat-badge cat-'+item.category+'-badge">'+CAT_NAMES[item.category]+'</span></td>'+
+        '<td style="font-size:13px;color:var(--text-dim);max-width:280px">'+item.reason+'</td>'+
+        '<td><span class="sourcing-hint">'+item.sourcing+'</span></td>'+
+        '<td>'+srcHtml+'</td>'+
+        '<td style="text-align:center">'+(streak>1?'<span style="color:var(--hot);font-weight:700">🔥'+streak+'일</span>':'<span style="color:var(--text-dim)">1일</span>')+'</td>'+
+        '</tr>';
+    }
+    tbody.innerHTML = html;
+    var parts = currentDate.split('-');
+    document.getElementById('tableTitle').textContent = '📋 '+parseInt(parts[1])+'월 '+parseInt(parts[2])+'일 상품 키워드 리스트 ('+items.length+'개)';
+  }
+
+  function renderActions(){
+    var data = VIRAL_DATA[currentDate];
+    if(!data) return;
+    var html = '<h2>📌 오늘의 소싱 액션 포인트</h2>';
+    for(var i=0;i<data.actions.length;i++){
+      html += '<div class="action-card"><strong>🚨 긴급 소싱 '+(i+1)+': '+data.actions[i].title+'</strong><br><span class="hint">'+data.actions[i].desc+'</span></div>';
+    }
+    if(data.brands && data.brands.length){
+      html += '<div class="action-card" style="border-left:3px solid #ffeaa7;margin-top:14px"><strong>💡 신규 입점 제안 가능 브랜드</strong><br>';
+      for(var b=0;b<data.brands.length;b++) html += '<span class="hint">• '+data.brands[b]+'</span><br>';
+      html += '</div>';
+    }
+    document.getElementById('actionSection').innerHTML = html;
+  }
+
+  window.renderAll = function(){
+    renderSummary();
+    renderChart();
+    renderTable();
+    renderActions();
+  };
+
+  init();
+})();
+</script>
+</body>
+  </html>
